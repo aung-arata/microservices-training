@@ -1,0 +1,93 @@
+version: "3.9"
+
+services:
+
+  identity-api:
+    image: php:8.3-cli
+    container_name: identity-api
+    command: ["php", "-S", "0.0.0.0:8080", "-t", "/app"]
+    volumes:
+      - ./services/identity:/app
+    ports:
+      - "8081:8080"
+    environment:
+      DB_HOST: postgres-identity
+      DB_NAME: identity_db
+      DB_USER: identity_user
+      DB_PASS: secret
+    depends_on:
+      - postgres-identity
+
+  task-api:
+    image: php:8.3-cli
+    container_name: task-api
+    command: ["php", "-S", "0.0.0.0:8080", "-t", "/app"]
+    volumes:
+      - ./services/task:/app
+    ports:
+      - "8082:8080"
+    environment:
+      DB_HOST: postgres-task
+      DB_NAME: task_db
+      DB_USER: task_user
+      DB_PASS: secret
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      - postgres-task
+      - rabbitmq
+
+  activity-worker:
+    image: golang:1.22
+    container_name: activity-worker
+    command: ["sleep", "infinity"]
+    environment:
+      DB_HOST: postgres-activity
+      DB_NAME: activity_db
+      DB_USER: activity_user
+      DB_PASS: secret
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      - postgres-activity
+      - rabbitmq
+
+  postgres-identity:
+    image: postgres:16
+    container_name: postgres-identity
+    environment:
+      POSTGRES_DB: identity_db
+      POSTGRES_USER: identity_user
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - identity_data:/var/lib/postgresql/data
+
+  postgres-task:
+    image: postgres:16
+    container_name: postgres-task
+    environment:
+      POSTGRES_DB: task_db
+      POSTGRES_USER: task_user
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - task_data:/var/lib/postgresql/data
+
+  postgres-activity:
+    image: postgres:16
+    container_name: postgres-activity
+    environment:
+      POSTGRES_DB: activity_db
+      POSTGRES_USER: activity_user
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - activity_data:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+volumes:
+  identity_data:
+  task_data:
+  activity_data:
